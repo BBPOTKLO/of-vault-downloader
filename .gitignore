@@ -1,0 +1,9 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+*.crx
+*.pem
+generate-icons.ps1
+generate-icons.js
+generate-icons.html
