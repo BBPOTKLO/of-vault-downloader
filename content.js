@@ -1,18 +1,13 @@
 (() => {
   'use strict';
 
-  // ── Helpers ──────────────────────────────────────────────────────────
   const API_BASE = 'https://onlyfans.com/api2/v2';
 
   function getHeaders() {
-    // OnlyFans uses dynamic headers. We extract them from the page context.
-    // The app stores auth info in localStorage / cookies.
     const cookies = document.cookie;
     const authId = getCookie('auth_id');
     const sess = getCookie('sess');
     
-    // We also need the x-bc header and sign headers which OF generates client-side.
-    // We'll intercept these from actual XHR requests made by the page.
     return {
       'accept': 'application/json, text/plain, */*',
       'user-id': authId,
@@ -26,15 +21,11 @@
     return match ? match[2] : '';
   }
 
-  // ── Intercept XHR to capture auth headers ───────────────────────────
-  // OnlyFans generates a dynamic `sign` and `time` header on each request.
-  // We intercept outgoing requests to capture these headers for our own API calls.
   let capturedHeaders = {};
 
   const origOpen = XMLHttpRequest.prototype.open;
   const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
 
-  // Inject a script into the page context to intercept fetch/XHR headers
   function injectInterceptor() {
     const script = document.createElement('script');
     script.textContent = `
@@ -46,12 +37,9 @@
           if (typeof url === 'string' && url.includes('/api2/')) {
             if (opts && opts.headers) {
               const h = opts.headers;
-              // Store relevant headers
               ['sign', 'time', 'x-bc', 'app-token', 'user-id'].forEach(key => {
                 if (h[key]) window.__vaultDL_headers[key] = h[key];
-                // Also check Headers object
               });
-              // Handle Headers instance
               if (h instanceof Headers) {
                 ['sign', 'time', 'x-bc', 'app-token', 'user-id'].forEach(key => {
                   const val = h.get(key);
@@ -63,7 +51,6 @@
           return _origFetch.apply(this, arguments);
         };
 
-        // Also intercept XHR
         const _origOpen = XMLHttpRequest.prototype.open;
         const _origSend = XMLHttpRequest.prototype.send;
         const _origSetReq = XMLHttpRequest.prototype.setRequestHeader;
@@ -88,7 +75,6 @@
           return _origSend.apply(this, arguments);
         };
 
-        // Expose header getter
         window.__vaultDL_getHeaders = function() {
           return JSON.parse(JSON.stringify(window.__vaultDL_headers));
         };
@@ -100,7 +86,6 @@
 
   injectInterceptor();
 
-  // Read captured headers from page context
   function readCapturedHeaders() {
     return new Promise((resolve) => {
       const script = document.createElement('script');
@@ -123,7 +108,6 @@
     });
   }
 
-  // Make an authenticated API call
   async function apiCall(endpoint) {
     const hdrs = await readCapturedHeaders();
     const authId = getCookie('auth_id');
@@ -135,7 +119,6 @@
       'app-token': hdrs['app-token'] || '',
     };
 
-    // Add sign and time if available
     if (hdrs['sign']) headers['sign'] = hdrs['sign'];
     if (hdrs['time']) headers['time'] = hdrs['time'];
 
@@ -152,15 +135,12 @@
     return resp.json();
   }
 
-  // ── Vault Scanning ──────────────────────────────────────────────────
   async function scanVault() {
     try {
       updateState({ status: 'scanning' });
 
-      // Wait a moment for headers to be captured from normal page activity
       await new Promise(r => setTimeout(r, 1000));
 
-      // Step 1: Get vault lists
       const listsData = await apiCall('/vault/lists?limit=100&offset=0&format=infinite');
       const lists = [];
 
@@ -174,9 +154,7 @@
         }
       }
 
-      // If no lists found, try the "all" vault endpoint
       if (lists.length === 0) {
-        // Try to get all vault media directly
         const allMedia = await apiCall('/vault/media?limit=10&offset=0&format=infinite');
         if (allMedia && (allMedia.list || allMedia.length > 0)) {
           const mediaArray = allMedia.list || allMedia;
@@ -193,14 +171,12 @@
       chrome.runtime.sendMessage({ type: 'STATE_UPDATE', state });
 
     } catch (err) {
-      console.error('[VaultDL] Scan error:', err);
       const state = { status: 'error', error: `Scan failed: ${err.message}. Make sure you're logged in and have visited your vault page first.` };
       updateState(state);
       chrome.runtime.sendMessage({ type: 'STATE_UPDATE', state });
     }
   }
 
-  // ── Vault Media Fetching ────────────────────────────────────────────
   async function fetchListMedia(listId, mediaTypes) {
     const allMedia = [];
     let offset = 0;
@@ -228,7 +204,6 @@
       hasMore = data.hasMore || items.length >= limit;
       offset += limit;
 
-      // Small delay to avoid rate limiting
       await new Promise(r => setTimeout(r, 300));
     }
 
@@ -238,7 +213,6 @@
   function extractMedia(item, mediaTypes) {
     const results = [];
 
-    // Handle direct media items
     if (item.src || item.full || item.source || item.url) {
       const url = item.src || item.full || item.source?.source || item.url;
       const type = getMediaType(item.type || item.media_type || '', url);
@@ -253,7 +227,6 @@
       }
     }
 
-    // Handle nested media arrays (posts with multiple media)
     if (item.media) {
       const mediaArr = Array.isArray(item.media) ? item.media : [item.media];
       for (const m of mediaArr) {
@@ -272,7 +245,6 @@
       }
     }
 
-    // Handle "files" structure
     if (item.files) {
       if (item.files.source && item.files.source.url) {
         const url = item.files.source.url;
@@ -309,7 +281,6 @@
     if (type === 'video' || type === 'gif') return 'videos';
     if (type === 'audio') return 'audio';
 
-    // Guess from URL extension
     if (url) {
       const ext = url.split('?')[0].split('.').pop().toLowerCase();
       if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].includes(ext)) return 'photos';
@@ -317,7 +288,7 @@
       if (['mp3', 'wav', 'ogg', 'aac', 'm4a', 'flac'].includes(ext)) return 'audio';
     }
 
-    return 'photos'; // default
+    return 'photos';
   }
 
   function shouldInclude(type, mediaTypes) {
@@ -338,7 +309,6 @@
       }
     }
 
-    // Fallback extensions
     if (!ext) {
       if (type === 'photos') ext = '.jpg';
       else if (type === 'videos') ext = '.mp4';
@@ -352,12 +322,10 @@
     return `${prefix}${id}${ext}`;
   }
 
-  // ── State Management ────────────────────────────────────────────────
   function updateState(state) {
     chrome.storage.local.set({ vaultState: state });
   }
 
-  // ── Message Handlers ────────────────────────────────────────────────
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.type === 'SCAN_VAULT') {
       scanVault();
@@ -370,7 +338,7 @@
       }).catch(err => {
         sendResponse({ error: err.message });
       });
-      return true; // async response
+      return true;
     }
 
     if (msg.type === 'GET_HEADERS') {
@@ -384,5 +352,4 @@
     }
   });
 
-  console.log('[VaultDL] Content script loaded on OnlyFans.');
 })();

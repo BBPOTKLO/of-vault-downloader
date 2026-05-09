@@ -7,10 +7,8 @@
   let totalFiles = 0;
   let startTime = 0;
 
-  // ── Message Handlers ────────────────────────────────────────────────
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.type === 'STATE_UPDATE') {
-      // Forward state updates from content script to popup
       chrome.storage.local.set({ vaultState: msg.state });
       broadcastToPopup(msg);
     }
@@ -29,7 +27,6 @@
     return false;
   });
 
-  // ── Download Orchestration ──────────────────────────────────────────
   async function startDownload(tabId, selectedLists, mediaTypes) {
     if (isDownloading) return;
 
@@ -39,7 +36,6 @@
     totalFiles = 0;
     startTime = Date.now();
 
-    // Get the vault lists from storage
     const stored = await chrome.storage.local.get(['vaultState']);
     const state = stored.vaultState;
 
@@ -58,8 +54,7 @@
     }
 
     try {
-      // Fetch media for each selected list
-      const allDownloads = []; // { url, type, filename, listName }
+      const allDownloads = [];
 
       for (const list of listsToDownload) {
         if (shouldStop) break;
@@ -84,8 +79,6 @@
               listName: sanitizeFilename(list.name),
             });
           }
-        } else if (response && response.error) {
-          console.warn(`[VaultDL] Error fetching list "${list.name}":`, response.error);
         }
       }
 
@@ -95,7 +88,6 @@
         return;
       }
 
-      // Deduplicate by URL
       const seen = new Set();
       const uniqueDownloads = allDownloads.filter(d => {
         if (seen.has(d.url)) return false;
@@ -118,7 +110,6 @@
         totalFiles,
       });
 
-      // Download files sequentially to avoid overwhelming the browser
       for (let i = 0; i < uniqueDownloads.length; i++) {
         if (shouldStop) break;
 
@@ -130,12 +121,9 @@
           await downloadFile(item.url, fullPath);
           downloadedFiles++;
         } catch (err) {
-          console.warn(`[VaultDL] Failed to download ${item.filename}:`, err.message);
-          // Continue with next file
           downloadedFiles++;
         }
 
-        // Update progress
         const elapsed = (Date.now() - startTime) / 1000;
         const speed = downloadedFiles > 0 ? (downloadedFiles / elapsed).toFixed(1) : '0';
 
@@ -147,7 +135,6 @@
           speed: `${speed} files/sec`,
         });
 
-        // Small delay between downloads
         await sleep(200);
       }
 
@@ -158,7 +145,6 @@
       });
 
     } catch (err) {
-      console.error('[VaultDL] Download error:', err);
       broadcastState({
         status: 'error',
         error: `Download failed: ${err.message}`,
@@ -168,7 +154,6 @@
     isDownloading = false;
   }
 
-  // ── Download a Single File ──────────────────────────────────────────
   function downloadFile(url, filename) {
     return new Promise((resolve, reject) => {
       chrome.downloads.download(
@@ -189,7 +174,6 @@
             return;
           }
 
-          // Monitor download completion
           const listener = (delta) => {
             if (delta.id !== downloadId) return;
 
@@ -211,17 +195,15 @@
 
           chrome.downloads.onChanged.addListener(listener);
 
-          // Timeout after 5 minutes per file
           setTimeout(() => {
             chrome.downloads.onChanged.removeListener(listener);
-            resolve(); // Don't fail, just move on
+            resolve();
           }, 5 * 60 * 1000);
         }
       );
     });
   }
 
-  // ── Utilities ───────────────────────────────────────────────────────
   function sanitizeFilename(name) {
     return name
       .replace(/[<>:"/\\|?*]/g, '_')
@@ -237,14 +219,11 @@
   }
 
   function broadcastToPopup(msg) {
-    chrome.runtime.sendMessage(msg).catch(() => {
-      // Popup may be closed, that's fine
-    });
+    chrome.runtime.sendMessage(msg).catch(() => {});
   }
 
   function sleep(ms) {
     return new Promise(r => setTimeout(r, ms));
   }
 
-  console.log('[VaultDL] Background service worker loaded.');
 })();

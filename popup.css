@@ -16,7 +16,6 @@ body {
   padding: 16px;
 }
 
-/* Header */
 header {
   margin-bottom: 16px;
 }
@@ -40,7 +39,6 @@ header {
   margin-top: 4px;
 }
 
-/* Notices */
 .notice {
   display: flex;
   align-items: flex-start;
@@ -63,7 +61,6 @@ header {
   margin-top: 1px;
 }
 
-/* Status card */
 .status-card {
   background: #1a1a1a;
   border: 1px solid #2a2a2a;
@@ -126,7 +123,6 @@ header {
   color: #aaa;
 }
 
-/* Section headers */
 .section-header {
   display: flex;
   justify-content: space-between;
@@ -153,7 +149,6 @@ header {
   text-decoration: underline;
 }
 
-/* Lists */
 .lists-container {
   max-height: 180px;
   overflow-y: auto;
@@ -221,7 +216,6 @@ header {
   margin-top: 1px;
 }
 
-/* Filter chips */
 .filter-chips {
   display: flex;
   gap: 8px;
@@ -256,7 +250,6 @@ header {
   color: #00aaff;
 }
 
-/* Progress */
 #progress-section {
   margin-bottom: 14px;
 }
@@ -290,7 +283,6 @@ header {
   text-align: right;
 }
 
-/* Buttons */
 #actions-section {
   display: flex;
   gap: 8px;
@@ -342,7 +334,6 @@ header {
   color: #fff;
 }
 
-/* Footer */
 footer {
   margin-top: 16px;
   text-align: center;
@@ -350,7 +341,6 @@ footer {
   color: #444;
 }
 
-/* Spinner animation for scanning */
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -367,7 +357,6 @@ footer {
   vertical-align: middle;
 }
 
-/* Empty state */
 .empty-state {
   text-align: center;
   padding: 20px;

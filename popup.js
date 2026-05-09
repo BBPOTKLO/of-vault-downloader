@@ -19,7 +19,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   let allSelected = true;
   let currentState = null;
 
-  // Check if we're on OnlyFans
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const isOnOF = tab && tab.url && tab.url.includes('onlyfans.com');
 
@@ -28,18 +27,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
-  // Show UI sections
   statusSection.style.display = 'block';
   btnScan.style.display = 'flex';
 
-  // Load saved state from storage
   const stored = await chrome.storage.local.get(['vaultState']);
   if (stored.vaultState) {
     currentState = stored.vaultState;
     restoreState(currentState);
   }
 
-  // Listen for state updates from background
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg.type === 'STATE_UPDATE') {
       currentState = msg.state;
@@ -85,7 +81,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     btnStop.style.display = 'none';
     btnDownload.style.display = 'flex';
 
-    // Populate lists
     listsSection.style.display = 'block';
     filterSection.style.display = 'block';
     listsContainer.innerHTML = '';
@@ -165,13 +160,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     btnStop.style.display = 'none';
   }
 
-  // Scan button
   btnScan.addEventListener('click', () => {
     setScanning();
     chrome.tabs.sendMessage(tab.id, { type: 'SCAN_VAULT' });
   });
 
-  // Download button
   btnDownload.addEventListener('click', () => {
     const selectedLists = [];
     listsContainer.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => {
@@ -197,7 +190,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Stop button
   btnStop.addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'STOP_DOWNLOAD' });
     statusBadge.className = 'badge badge-idle';
@@ -207,7 +199,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     btnScan.style.display = 'flex';
   });
 
-  // Select all toggle
   btnSelectAll.addEventListener('click', () => {
     allSelected = !allSelected;
     listsContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
